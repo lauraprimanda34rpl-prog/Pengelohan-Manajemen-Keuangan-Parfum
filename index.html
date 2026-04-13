@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Keuangan Toko Parfum</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-purple-50 to-blue-50 min-h-screen p-4 md:p-8">
+
+  <div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="text-center">
+      <h1 class="text-3xl font-bold text-purple-700">🌸 Toko Parfum</h1>
+      <p class="text-gray-500 text-sm mt-1">Sistem Manajemen Keuangan</p>
+    </div>
+
+    <!-- Summary Card -->
+    <div class="bg-gradient-to-r from-purple-600 to-blue-600 rounded-2xl shadow-lg p-6 text-white">
+      <p class="text-sm opacity-80">Total Pendapatan</p>
+      <p id="totalPendapatan" class="text-4xl font-bold mt-1">Rp 0</p>
+      <p id="totalTransaksi" class="text-sm opacity-70 mt-1">0 transaksi</p>
+    </div>
+
+    <!-- Form Card -->
+    <div class="bg-white rounded-2xl shadow-lg p-6">
+      <h2 class="text-lg font-semibold text-gray-700 mb-4">Input Transaksi Baru</h2>
+      <form id="transaksiForm">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+          <div>
+            <label class="block text-sm font-medium text-gray-600 mb-1">Nama Pembeli</label>
+            <input type="text" id="nama" placeholder="Masukkan nama pembeli"
+              class="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-400 focus:border-transparent outline-none transition">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-600 mb-1">Jenis Parfum</label>
+            <input type="text" id="parfum" placeholder="Contoh: Lavender, Rose, Oud"
+              class="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-400 focus:border-transparent outline-none transition">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-600 mb-1">Jumlah Pembelian</label>
+            <input type="number" id="jumlah" placeholder="0" min="1"
+              class="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-400 focus:border-transparent outline-none transition">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-600 mb-1">Harga Satuan (Rp)</label>
+            <input type="number" id="harga" placeholder="0" min="0"
+              class="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-400 focus:border-transparent outline-none transition">
+          </div>
+
+        </div>
+
+        <!-- Preview Total -->
+        <div id="previewTotal" class="hidden mt-4 p-3 bg-purple-50 rounded-xl text-sm text-purple-700 font-medium"></div>
+
+        <!-- Error Message -->
+        <p id="errorMsg" class="hidden mt-3 text-sm text-red-500"></p>
+
+        <button type="submit" id="submitBtn"
+          class="mt-5 w-full bg-purple-600 hover:bg-purple-700 active:scale-95 text-white font-semibold py-3 rounded-xl transition-all shadow-md hover:shadow-lg">
+          <span id="btnText">+ Tambah Transaksi</span>
+          <span id="btnLoading" class="hidden">Menyimpan...</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Table Card -->
+    <div class="bg-white rounded-2xl shadow-lg p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-700">Riwayat Transaksi</h2>
+        <span id="badgeCount" class="bg-purple-100 text-purple-700 text-xs font-semibold px-3 py-1 rounded-full">0 data</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-purple-50 text-purple-700">
+              <th class="p-3 text-left rounded-l-lg">No</th>
+              <th class="p-3 text-left">Nama Pembeli</th>
+              <th class="p-3 text-left">Jenis Parfum</th>
+              <th class="p-3 text-center">Jumlah</th>
+              <th class="p-3 text-right">Harga Satuan</th>
+              <th class="p-3 text-right rounded-r-lg">Total</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr id="emptyRow">
+              <td colspan="6" class="text-center text-gray-400 py-10">Belum ada transaksi</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Ganti dengan URL Web App Google Apps Script kamu
+    const scriptURL = "https://script.google.com/macros/s/AKfycbzcR6Eg_nGIDsLb0BhjAbp8E6tmnSgwg3ZaeEKCL9RBzLQ1uVifLwJAbmhZurb1I6Z8/exec";
+
+    let transactions = [];
+
+    const form = document.getElementById("transaksiForm");
+    const tableBody = document.getElementById("tableBody");
+    const totalPendapatan = document.getElementById("totalPendapatan");
+    const totalTransaksi = document.getElementById("totalTransaksi");
+    const badgeCount = document.getElementById("badgeCount");
+    const submitBtn = document.getElementById("submitBtn");
+    const btnText = document.getElementById("btnText");
+    const btnLoading = document.getElementById("btnLoading");
+    const errorMsg = document.getElementById("errorMsg");
+    const previewTotal = document.getElementById("previewTotal");
+
+    // Live preview total
+    ["jumlah", "harga"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updatePreview);
+    });
+
+    function updatePreview() {
+      const jumlah = parseInt(document.getElementById("jumlah").value) || 0;
+      const harga = parseInt(document.getElementById("harga").value) || 0;
+      if (jumlah > 0 && harga > 0) {
+        previewTotal.textContent = `Subtotal: ${formatRupiah(jumlah * harga)}`;
+        previewTotal.classList.remove("hidden");
+      } else {
+        previewTotal.classList.add("hidden");
+      }
+    }
+
+    form.addEventListener("submit", async function(e) {
+      e.preventDefault();
+
+      const nama = document.getElementById("nama").value.trim();
+      const parfum = document.getElementById("parfum").value.trim();
+      const jumlah = document.getElementById("jumlah").value.trim();
+      const harga = document.getElementById("harga").value.trim();
+
+      // Validasi
+      if (!nama || !parfum || !jumlah || !harga) {
+        showError("Semua field harus diisi!");
+        return;
+      }
+      if (parseInt(jumlah) <= 0 || parseInt(harga) <= 0) {
+        showError("Jumlah dan harga harus lebih dari 0!");
+        return;
+      }
+
+      hideError();
+      setLoading(true);
+
+      const data = { nama, parfum, jumlah, harga };
+
+      try {
+        await fetch(scriptURL, {
+          method: "POST",
+          body: JSON.stringify(data)
+        });
+      } catch (err) {
+        // Tetap tambahkan ke tabel meski fetch gagal (offline mode)
+        console.warn("Gagal kirim ke spreadsheet:", err);
+      }
+
+      // Tambah ke tabel lokal
+      transactions.push({
+        nama,
+        parfum,
+        jumlah: parseInt(jumlah),
+        harga: parseInt(harga)
+      });
+
+      renderTable();
+      form.reset();
+      previewTotal.classList.add("hidden");
+      setLoading(false);
+    });
+
+    function renderTable() {
+      if (transactions.length === 0) {
+        tableBody.innerHTML = `<tr id="emptyRow"><td colspan="6" class="text-center text-gray-400 py-10">Belum ada transaksi</td></tr>`;
+        updateSummary(0);
+        badgeCount.textContent = "0 data";
+        return;
+      }
+
+      let total = 0;
+      tableBody.innerHTML = transactions.map((t, i) => {
+        const subtotal = t.jumlah * t.harga;
+        total += subtotal;
+        return `
+          <tr class="border-b border-gray-100 hover:bg-purple-50 transition">
+            <td class="p-3 text-gray-500">${i + 1}</td>
+            <td class="p-3 font-medium text-gray-800">${escHtml(t.nama)}</td>
+            <td class="p-3 text-gray-600">${escHtml(t.parfum)}</td>
+            <td class="p-3 text-center text-gray-600">${t.jumlah}</td>
+            <td class="p-3 text-right text-gray-600">${formatRupiah(t.harga)}</td>
+            <td class="p-3 text-right font-semibold text-purple-700">${formatRupiah(subtotal)}</td>
+          </tr>`;
+      }).join("");
+
+      updateSummary(total);
+      badgeCount.textContent = `${transactions.length} data`;
+    }
+
+    function updateSummary(total) {
+      totalPendapatan.textContent = formatRupiah(total);
+      totalTransaksi.textContent = `${transactions.length} transaksi`;
+    }
+
+    function formatRupiah(angka) {
+      return "Rp " + angka.toLocaleString("id-ID");
+    }
+
+    function escHtml(str) {
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function setLoading(state) {
+      submitBtn.disabled = state;
+      btnText.classList.toggle("hidden", state);
+      btnLoading.classList.toggle("hidden", !state);
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.remove("hidden");
+    }
+
+    function hideError() {
+      errorMsg.classList.add("hidden");
+    }
+  </script>
+
+</body>
+</html>
